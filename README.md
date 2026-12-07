@@ -127,6 +127,23 @@ All checks are deterministic static analysis - no AI, no network, no dependencie
 
 If the pet is too hungry it refuses - feed it with commits first. 🍖
 
+## Agent skills (Claude Code, OpenCode, Codex)
+
+CommitPet ships as an agent skill: your coding agent can run the no-AI review for you (and show your pet). The same `SKILL.md` works across tools - only the install folder changes:
+
+```bash
+# Claude Code
+cp -r integrations/claude-code/commitpet ~/.claude/skills/
+
+# OpenCode
+cp -r integrations/opencode/commitpet ~/.config/opencode/skills/
+
+# Codex
+cp -r integrations/codex/commitpet ~/.codex/skills/
+```
+
+Then just ask your agent: *"run a CommitPet review on this file"*. Details in [integrations/README.md](integrations/README.md).
+
 ## Owner (dono do pet)
 
 The pet can belong to someone, and then it greets you by name:
@@ -203,6 +220,8 @@ python -m commitpet --repo ~/meu-projeto
 ```
 
 Comandos: `commitpet` (ficha), `pet` (carinho 1x por dia), `diary`, `achievements`, `review` (revisão de código sem IA, com o pet bem alimentado), `owner` (dono do pet, com nome e senha), `rename NOME`, `watch`, `reset`.
+
+Também vira **skill de agente** para Claude Code, OpenCode e Codex: copie a pasta de `integrations/` para o diretório de skills da sua ferramenta e peça "roda uma revisão do CommitPet neste arquivo".
 
 Rodar os testes:
 
