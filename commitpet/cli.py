@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import getpass
 import shutil
 import sys
 import time
@@ -10,7 +11,7 @@ from datetime import date, datetime
 from pathlib import Path
 from typing import List, Optional, Tuple
 
-from . import __version__, achievements as ach, pet, review
+from . import __version__, achievements as ach, owner, pet, review
 from .colors import Paint
 from .gitlog import Commit, GitError, find_repo, list_files, read_commits
 from .reactions import react
@@ -47,6 +48,15 @@ def build_parser() -> argparse.ArgumentParser:
     )
     rename = sub.add_parser("rename", help="dá um novo nome ao pet")
     rename.add_argument("name", help="novo nome (até 24 caracteres)")
+    rewrite = sub.add_parser("owner", help="define o dono do pet (nome e senha)")
+    rewrite.add_argument(
+        "action",
+        nargs="?",
+        default="show",
+        choices=["show", "set", "login", "passwd", "remove"],
+        help="show (padrão), set, login, passwd ou remove",
+    )
+    rewrite.add_argument("name", nargs="?", default=None, help="nome do dono (para o set)")
     watch = sub.add_parser("watch", help="acompanha o pet em tempo real")
     watch.add_argument(
         "--interval", type=float, default=5.0, help="segundos entre atualizações (padrão: 5)"
@@ -163,6 +173,7 @@ def _update(
         achievements_total=len(ach.ACHIEVEMENTS),
         xp_gained=gained,
         next_achievements=[a.title for a in ach.next_achievements(state.achievements)],
+        owner=state.owner,
     )
     return data, fresh, gained
 
@@ -223,6 +234,169 @@ def _print_diary(commits: List[Commit], paint: Paint) -> None:
     print()
 
 
+def _ask_password(prompt: str) -> Optional[str]:
+    try:
+        return getpass.getpass(prompt)
+    except (EOFError, KeyboardInterrupt):
+        print()
+        return None
+
+
+def _owner_show(state: RepoState, paint: Paint) -> None:
+    print()
+    if state.owner:
+        print(
+            "  O {} pertence a {}.".format(
+                paint(state.name, bold=True),
+                paint(state.owner, "magenta", bold=True),
+            )
+        )
+        print("  Para trocar a senha: commitpet owner passwd")
+    else:
+        print("  O {} ainda não tem dono.".format(paint(state.name, bold=True)))
+        print("  Use: commitpet owner set SEU-NOME")
+    print()
+
+
+def _owner_set(args: argparse.Namespace, state: RepoState, paint: Paint) -> int:
+    if state.owner and state.secret:
+        current = _ask_password("  senha atual: ")
+        if current is None:
+            return 1
+        if not owner.verify_password(current, state.secret):
+            print("  Senha errada - o pet continua com o dono atual.")
+            return 1
+    name = (args.name or input("  Seu nome: ")).strip()[:24]
+    if not name:
+        print("  Preciso de um nome. :)")
+        return 1
+    first = _ask_password("  nova senha: ")
+    if first is None:
+        return 1
+    if len(first) < owner.MIN_PASSWORD:
+        print("  Use pelo menos {} caracteres.".format(owner.MIN_PASSWORD))
+        return 1
+    second = _ask_password("  repita a senha: ")
+    if first != second:
+        print("  As senhas não batem.")
+        return 1
+    state.owner = name
+    state.secret = owner.hash_password(first)
+    owner.register_success(state)
+    print(
+        "  Pronto! O pet agora é de {} e vai te chamar assim. ♥".format(
+            paint(name, "magenta", bold=True)
+        )
+    )
+    return 0
+
+
+def _owner_login(state: RepoState, paint: Paint, now: float) -> int:
+    if not state.owner or not state.secret:
+        print("  O pet ainda não tem dono. Use: commitpet owner set SEU-NOME")
+        return 1
+    password = _ask_password("  senha: ")
+    if password is None:
+        return 1
+    if owner.verify_password(password, state.secret):
+        owner.register_success(state)
+        print(
+            "  Bem-vindo de volta, {}! ♥".format(
+                paint(state.owner, "magenta", bold=True)
+            )
+        )
+        return 0
+    owner.register_failure(state, now)
+    remaining = owner.lock_remaining(state, now)
+    if remaining:
+        print("  Senha errada. O pet se trancou por {}s (por precaução).".format(remaining))
+    else:
+        print(
+            "  Senha errada. {} tentativa(s) antes do bloqueio.".format(
+                owner.MAX_ATTEMPTS - state.failures
+            )
+        )
+    return 1
+
+
+def _owner_passwd(state: RepoState, paint: Paint, now: float) -> int:
+    if not state.secret:
+        print("  O pet ainda não tem dono. Use: commitpet owner set SEU-NOME")
+        return 1
+    current = _ask_password("  senha atual: ")
+    if current is None:
+        return 1
+    if not owner.verify_password(current, state.secret):
+        owner.register_failure(state, now)
+        remaining = owner.lock_remaining(state, now)
+        if remaining:
+            print("  Senha errada. Bloqueado por {}s.".format(remaining))
+        else:
+            print("  Senha errada.")
+        return 1
+    first = _ask_password("  nova senha: ")
+    if first is None:
+        return 1
+    if len(first) < owner.MIN_PASSWORD:
+        print("  Use pelo menos {} caracteres.".format(owner.MIN_PASSWORD))
+        return 1
+    second = _ask_password("  repita a nova senha: ")
+    if first != second:
+        print("  As senhas não batem.")
+        return 1
+    state.secret = owner.hash_password(first)
+    owner.register_success(state)
+    print("  Senha trocada. Se alguém sabia a antiga, não sabe mais.")
+    return 0
+
+
+def _owner_remove(state: RepoState, paint: Paint, now: float) -> int:
+    if not state.secret:
+        print("  O pet não tem dono para remover.")
+        return 1
+    password = _ask_password("  senha atual: ")
+    if password is None:
+        return 1
+    if not owner.verify_password(password, state.secret):
+        owner.register_failure(state, now)
+        print("  Senha errada. O dono continua o mesmo.")
+        return 1
+    state.owner = None
+    state.secret = None
+    owner.register_success(state)
+    print("  Pronto: o pet voltou a ser de ninguém.")
+    return 0
+
+
+def _owner(
+    args: argparse.Namespace,
+    state: RepoState,
+    repos: dict,
+    key: str,
+    paint: Paint,
+    now: float,
+) -> int:
+    action = args.action or "show"
+    if action == "show":
+        _owner_show(state, paint)
+        return 0
+    locked = owner.lock_remaining(state, now)
+    if locked:
+        print("  O pet está desconfiado. Tente de novo em {}s.".format(locked))
+        return 1
+    if action == "set":
+        code = _owner_set(args, state, paint)
+    elif action == "login":
+        code = _owner_login(state, paint, now)
+    elif action == "passwd":
+        code = _owner_passwd(state, paint, now)
+    else:
+        code = _owner_remove(state, paint, now)
+    repos[key] = state
+    save(repos)
+    return code
+
+
 def _rename(args: argparse.Namespace, state: RepoState, repos: dict, key: str, paint: Paint) -> int:
     name = " ".join(args.name.split())[:24]
     if not name:
@@ -235,10 +409,22 @@ def _rename(args: argparse.Namespace, state: RepoState, repos: dict, key: str, p
     return 0
 
 
-def _reset(args: argparse.Namespace, repos: dict, key: str, repo: Path, paint: Paint) -> int:
+def _reset(
+    args: argparse.Namespace,
+    repos: dict,
+    key: str,
+    repo: Path,
+    state: RepoState,
+    paint: Paint,
+) -> int:
     if key not in repos:
         print("  Não há pet salvo para {}.".format(repo))
         return 0
+    if state.owner and state.secret:
+        password = _ask_password("  senha do dono para apagar: ")
+        if password is None or not owner.verify_password(password, state.secret):
+            print("  Senha errada. O pet ficou.")
+            return 1
     if not args.yes:
         answer = input("  Apagar o pet de {}? [s/N] ".format(repo))
         if answer.strip().lower() not in ("s", "sim", "y", "yes"):
@@ -389,8 +575,10 @@ def run(args: argparse.Namespace, paint: Paint) -> int:
 
     if command == "rename":
         return _rename(args, state, repos, key, paint)
+    if command == "owner":
+        return _owner(args, state, repos, key, paint, time.time())
     if command == "reset":
-        return _reset(args, repos, key, repo, paint)
+        return _reset(args, repos, key, repo, state, paint)
     if command == "watch":
         return _watch(repo, state, repos, paint, args.interval)
 

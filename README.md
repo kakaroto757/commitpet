@@ -7,7 +7,7 @@
 [![Python](https://img.shields.io/badge/python-3.8%2B-blue)](#)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![Zero dependencies](https://img.shields.io/badge/dependencies-0-brightgreen)](#)
-[![Tests](https://img.shields.io/badge/tests-116%20passing-brightgreen)](#)
+[![Tests](https://img.shields.io/badge/tests-130%20passing-brightgreen)](#)
 
 </div>
 
@@ -62,6 +62,10 @@ commitpet diary               # diário do pet com os últimos commits
 commitpet achievements        # lista as conquistas
 commitpet review              # o pet fareja bugs no seu código (sem IA)
 commitpet review app.py       # revisa um arquivo ou pasta específica
+commitpet owner               # mostra o dono do pet
+commitpet owner set SEU-NOME  # adota o pet (define nome e senha)
+commitpet owner login         # entra com a senha
+commitpet owner passwd        # troca a senha
 commitpet rename Mimi         # dá um novo nome ao pet
 commitpet watch               # acompanha o pet em tempo real
 commitpet reset               # apaga o pet deste repositório
@@ -123,6 +127,21 @@ All checks are deterministic static analysis - no AI, no network, no dependencie
 
 If the pet is too hungry it refuses - feed it with commits first. 🍖
 
+## Owner (dono do pet)
+
+The pet can belong to someone, and then it greets you by name:
+
+```bash
+commitpet owner set Davi   # adota o pet (pede uma senha, digitada escondida)
+commitpet owner login      # valida a senha
+commitpet owner passwd     # troca a senha (precisa da atual)
+commitpet owner remove     # o pet volta a ser de ninguém (precisa da senha)
+```
+
+The password is stored as a salted **PBKDF2 hash** - never in plain text - and three wrong attempts lock it for a minute. As with a real account, whoever knows the password can change it (and that includes adopting the pet). Destructive commands like `reset` ask for the password when the pet has an owner.
+
+> Honest warning: this is toy protection. Anyone with access to `~/.commitpet/state.json` can edit or delete the pet's data - a local password cannot protect a file from whoever owns the machine.
+
 ## Project layout
 
 ```
@@ -183,7 +202,7 @@ cd commitpet
 python -m commitpet --repo ~/meu-projeto
 ```
 
-Comandos: `commitpet` (ficha), `pet` (carinho 1x por dia), `diary`, `achievements`, `review` (revisão de código sem IA, com o pet bem alimentado), `rename NOME`, `watch`, `reset`.
+Comandos: `commitpet` (ficha), `pet` (carinho 1x por dia), `diary`, `achievements`, `review` (revisão de código sem IA, com o pet bem alimentado), `owner` (dono do pet, com nome e senha), `rename NOME`, `watch`, `reset`.
 
 Rodar os testes:
 

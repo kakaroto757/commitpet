@@ -40,6 +40,7 @@ class CardData:
     achievements_total: int
     xp_gained: int = 0
     next_achievements: List[str] = field(default_factory=list)
+    owner: Optional[str] = None
 
 
 def _bar(value: int, total: int, width: int = 20) -> str:
@@ -70,10 +71,25 @@ def short(text: str, limit: int) -> str:
     return text[: limit - 1] + "…"
 
 
+def _greeting(owner: str, mood: str) -> str:
+    messages = {
+        "feliz": "Oi, {}! Que bom te ver. ♥",
+        "neutro": "Oi, {}.",
+        "triste": "{}, senti sua falta...",
+        "faminto": "{}, estou com fome de commits!",
+        "dormindo": "z z z ... (volto depois, {})",
+    }
+    return messages.get(mood, "Oi, {}.").format(owner)
+
+
 def render_card(data: CardData, paint: Paint) -> str:
     """Desenha a ficha completa do pet."""
     mood_color = MOOD_COLORS.get(data.mood, "cyan")
     lines: List[str] = []
+
+    if data.owner:
+        lines.append("  " + paint(_greeting(data.owner, data.mood), "magenta"))
+        lines.append("")
 
     for line in art.render_art(data.stage_index, data.mood):
         lines.append(paint(line, mood_color, dim=data.mood == "dormindo"))

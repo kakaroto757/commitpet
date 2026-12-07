@@ -32,6 +32,10 @@ class RepoState:
     last_commit: Optional[str] = None
     achievements: Dict[str, str] = field(default_factory=dict)
     last_pet: Optional[str] = None
+    owner: Optional[str] = None
+    secret: Optional[str] = None
+    failures: int = 0
+    locked_until: float = 0.0
 
 
 def _as_state(data: dict) -> RepoState:
@@ -43,13 +47,27 @@ def _as_state(data: dict) -> RepoState:
         xp = int(data.get("xp", 0))
     except (TypeError, ValueError):
         xp = 0
+    try:
+        failures = int(data.get("failures", 0))
+    except (TypeError, ValueError):
+        failures = 0
+    try:
+        locked_until = float(data.get("locked_until", 0.0))
+    except (TypeError, ValueError):
+        locked_until = 0.0
     name = data.get("name")
+    owner = data.get("owner")
+    secret = data.get("secret")
     return RepoState(
         name=str(name) if name else DEFAULT_NAME,
         xp=max(0, xp),
         last_commit=data.get("last_commit") or None,
         achievements=achievements,
         last_pet=data.get("last_pet") or None,
+        owner=str(owner) if owner else None,
+        secret=str(secret) if secret else None,
+        failures=max(0, failures),
+        locked_until=max(0.0, locked_until),
     )
 
 
@@ -60,6 +78,10 @@ def _as_dict(state: RepoState) -> dict:
         "last_commit": state.last_commit,
         "achievements": dict(state.achievements),
         "last_pet": state.last_pet,
+        "owner": state.owner,
+        "secret": state.secret,
+        "failures": state.failures,
+        "locked_until": state.locked_until,
     }
 
 

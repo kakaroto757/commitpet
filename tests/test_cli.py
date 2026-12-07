@@ -95,6 +95,56 @@ class CliTests(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIn("Primeiro passo", out)
 
+    def run_cli_with(self, args, passwords=None):
+        out = io.StringIO()
+        with contextlib.ExitStack() as stack:
+            if passwords is not None:
+                stack.enter_context(
+                    mock.patch("commitpet.cli.getpass.getpass", side_effect=passwords)
+                )
+            with contextlib.redirect_stdout(out):
+                code = main(["--repo", str(self.repo), "--no-color", *args])
+        return code, out.getvalue()
+
+    def test_owner_set_and_greeting(self):
+        self.commit("feat: algo")
+        code, out = self.run_cli_with(["owner", "set", "Davi"], passwords=["1234", "1234"])
+        self.assertEqual(code, 0)
+        self.assertIn("Davi", out)
+        _, out = self.run_cli()
+        self.assertIn("Oi, Davi!", out)
+
+    def test_owner_login(self):
+        self.run_cli_with(["owner", "set", "Davi"], passwords=["1234", "1234"])
+        code, out = self.run_cli_with(["owner", "login"], passwords=["1234"])
+        self.assertEqual(code, 0)
+        self.assertIn("Bem-vindo de volta", out)
+        code, _ = self.run_cli_with(["owner", "login"], passwords=["errada"])
+        self.assertEqual(code, 1)
+
+    def test_owner_locks_after_three_wrong_passwords(self):
+        self.run_cli_with(["owner", "set", "Davi"], passwords=["1234", "1234"])
+        for _ in range(3):
+            self.run_cli_with(["owner", "login"], passwords=["errada"])
+        code, out = self.run_cli_with(["owner", "login"], passwords=["1234"])
+        self.assertEqual(code, 1)
+        self.assertIn("desconfiado", out)
+
+    def test_owner_passwd(self):
+        self.run_cli_with(["owner", "set", "Davi"], passwords=["1234", "1234"])
+        code, _ = self.run_cli_with(["owner", "passwd"], passwords=["1234", "5678", "5678"])
+        self.assertEqual(code, 0)
+        code, _ = self.run_cli_with(["owner", "login"], passwords=["5678"])
+        self.assertEqual(code, 0)
+
+    def test_reset_requires_password_when_owned(self):
+        self.run_cli_with(["owner", "set", "Davi"], passwords=["1234", "1234"])
+        code, out = self.run_cli_with(["reset", "--yes"], passwords=["errada"])
+        self.assertEqual(code, 1)
+        self.assertIn("O pet ficou", out)
+        code, _ = self.run_cli_with(["reset", "--yes"], passwords=["1234"])
+        self.assertEqual(code, 0)
+
     def test_outside_repo_fails(self):
         out = io.StringIO()
         with contextlib.redirect_stdout(out):

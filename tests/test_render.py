@@ -78,6 +78,14 @@ class CardTests(unittest.TestCase):
         text = render_card(card(reaction=None, subject=None), self.paint)
         self.assertIn("Nenhum commit ainda", text)
 
+    def test_owner_greeting(self):
+        text = render_card(card(owner="Davi"), self.paint)
+        self.assertIn("Oi, Davi!", text)
+
+    def test_greeting_changes_with_mood(self):
+        text = render_card(card(owner="Davi", mood="faminto"), self.paint)
+        self.assertIn("fome de commits", text)
+
     def test_colors_do_not_break_when_enabled(self):
         text = render_card(card(), Paint(enabled=True))
         self.assertIn("\033[", text)
