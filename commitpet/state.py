@@ -1,4 +1,4 @@
-"""Estado persistente do pet, guardado em JSON em ~/.gitpet."""
+"""Estado persistente do pet, guardado em JSON em ~/.commitpet."""
 
 from __future__ import annotations
 
@@ -10,13 +10,13 @@ from pathlib import Path
 from typing import Dict, Optional
 
 STATE_VERSION = 1
-DEFAULT_NAME = "Gitinho"
+DEFAULT_NAME = "Commitinho"
 
 
 def state_dir() -> Path:
-    """Pasta de estado (sobrescrevível com GITPET_HOME, útil em testes)."""
-    custom = os.environ.get("GITPET_HOME")
-    return Path(custom) if custom else Path.home() / ".gitpet"
+    """Pasta de estado (sobrescrevível com COMMITPET_HOME, útil em testes)."""
+    custom = os.environ.get("COMMITPET_HOME")
+    return Path(custom) if custom else Path.home() / ".commitpet"
 
 
 def state_path() -> Path:

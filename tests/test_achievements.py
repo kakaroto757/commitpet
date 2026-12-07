@@ -3,7 +3,7 @@
 import unittest
 from datetime import date
 
-from gitpet import achievements as ach
+from commitpet import achievements as ach
 
 
 def snapshot(**overrides):

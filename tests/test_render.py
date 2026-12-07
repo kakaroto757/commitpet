@@ -2,14 +2,14 @@
 
 import unittest
 
-from gitpet.colors import Paint
-from gitpet.reactions import Reaction
-from gitpet.render import CardData, _bar, render_card, short
+from commitpet.colors import Paint
+from commitpet.reactions import Reaction
+from commitpet.render import CardData, _bar, render_card, short
 
 
 def card(**overrides):
     base = dict(
-        name="Gitinho",
+        name="Commitinho",
         stage_index=1,
         level=2,
         xp_in_level=40,
@@ -67,7 +67,7 @@ class CardTests(unittest.TestCase):
 
     def test_contains_the_pet_and_stats(self):
         text = render_card(card(), self.paint)
-        self.assertIn("Gitinho", text)
+        self.assertIn("Commitinho", text)
         self.assertIn("nível 2", text)
         self.assertIn("40/200", text)
         self.assertIn("commits  12  (1 hoje)", text)

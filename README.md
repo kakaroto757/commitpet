@@ -1,24 +1,24 @@
 <div align="center">
 
-# 🐾 GitPet
+# 🐾 CommitPet
 
 **A terminal virtual pet that grows with your git commits.**
 
 [![Python](https://img.shields.io/badge/python-3.8%2B-blue)](#)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![Zero dependencies](https://img.shields.io/badge/dependencies-0-brightgreen)](#)
-[![Tests](https://img.shields.io/badge/tests-74%20passing-brightgreen)](#)
+[![Tests](https://img.shields.io/badge/tests-116%20passing-brightgreen)](#)
 
 </div>
 
-GitPet lives inside your repository: it hatches with your first commit, grows with every new one, gets hungry when you go quiet for days, sleeps late at night and unlocks achievements along the way. Pure Python, zero dependencies.
+CommitPet lives inside your repository: it hatches with your first commit, grows with every new one, gets hungry when you go quiet for days, sleeps late at night and unlocks achievements along the way. Pure Python, zero dependencies.
 
 ```
      /\_/\
     ( ^.^ ) ♥
      \___/
 
-  Gitinho  ·  nível 1  ·  filhote curioso
+  Commitinho  ·  nível 1  ·  filhote curioso
   XP  ████████░░░░░░░░░░░░  40/100
 
   humor  feliz              fome  ░░░░░░░░░░  0%
@@ -34,12 +34,12 @@ GitPet lives inside your repository: it hatches with your first commit, grows wi
 ## Installation
 
 ```bash
-git clone https://github.com/SEU-USUARIO/gitpet.git
-cd gitpet
-python -m gitpet            # já funciona, sem instalar nada
+git clone https://github.com/kakaroto757/commitpet.git
+cd commitpet
+python -m commitpet            # já funciona, sem instalar nada
 ```
 
-Or install the `gitpet` command (from the cloned folder):
+Or install the `commitpet` command (from the cloned folder):
 
 ```bash
 pipx install .             # com pipx
@@ -47,7 +47,7 @@ pipx install .             # com pipx
 pip install .
 ```
 
-Once it's on PyPI this will be just `pipx install gitpet`.
+Once it's on PyPI this will be just `pipx install commitpet`.
 
 Requirements: Python 3.8+ and `git` on your `PATH`.
 
@@ -56,21 +56,23 @@ Requirements: Python 3.8+ and `git` on your `PATH`.
 Run it inside any git repository:
 
 ```bash
-gitpet                     # ficha do pet (status)
-gitpet pet                 # carinho: +5 XP, 1x por dia
-gitpet diary               # diário do pet com os últimos commits
-gitpet achievements        # lista as conquistas
-gitpet rename Mimi         # dá um novo nome ao pet
-gitpet watch               # acompanha o pet em tempo real
-gitpet reset               # apaga o pet deste repositório
+commitpet                     # ficha do pet (status)
+commitpet pet                 # carinho: +5 XP, 1x por dia
+commitpet diary               # diário do pet com os últimos commits
+commitpet achievements        # lista as conquistas
+commitpet review              # o pet fareja bugs no seu código (sem IA)
+commitpet review app.py       # revisa um arquivo ou pasta específica
+commitpet rename Mimi         # dá um novo nome ao pet
+commitpet watch               # acompanha o pet em tempo real
+commitpet reset               # apaga o pet deste repositório
 ```
 
 Global options:
 
 ```bash
-gitpet --repo ~/projects/api   # usa outro repositório
-gitpet --no-color             # sem cores (NO_COLOR também funciona)
-gitpet --version
+commitpet --repo ~/projects/api   # usa outro repositório
+commitpet --no-color             # sem cores (NO_COLOR também funciona)
+commitpet --version
 ```
 
 ## How it works
@@ -99,13 +101,33 @@ Every run reads your `git log` and updates your pet:
 
 **Achievements:** Primeiro passo, Punhado de commits, Centurião, Maratonista, Constância, Imparável, Coruja, Fim de semana, Nível 5 and Lenda.
 
-Your pet is stored per repository in `~/.gitpet/state.json` (override the folder with `GITPET_HOME`). Everything is local - nothing is sent anywhere.
+Your pet is stored per repository in `~/.commitpet/state.json` (override the folder with `COMMITPET_HOME`). Everything is local - nothing is sent anywhere.
+
+## Code review (no AI)
+
+When the pet is well fed (a commit in the last ~3 days), it sniffs your code for bugs:
+
+```bash
+commitpet review            # o repositório inteiro
+commitpet review caminho/   # uma pasta
+commitpet review app.py     # um arquivo
+```
+
+All checks are deterministic static analysis - no AI, no network, no dependencies:
+
+- **Python:** syntax errors, mutable default arguments, bare/silent `except`, `== None`, `is` with literals, duplicated dict keys, unused imports, unreachable code, `open()` without `with`, `eval`/`exec`, `shell=True`...
+- **JavaScript / TypeScript:** `==`/`!=`, `var`, assignment inside `if`, empty `catch`, unbalanced brackets, `eval`, leftover `debugger`.
+- **C / C++ / Java / C# / Go / Rust / PHP:** unsafe functions (`gets`, `strcpy`, `sprintf`...), assignment inside conditions, empty `catch`, `.unwrap()` in Rust, `panic()` in Go, unbalanced brackets.
+- **Shell:** unquoted `rm -rf $VAR`, `eval`.
+- **JSON:** invalid syntax and duplicate keys. **TOML:** invalid syntax. **YAML:** tabs in indentation. **SQL:** `UPDATE`/`DELETE` without `WHERE`, `SELECT *`. **Markdown:** unclosed code fences.
+
+If the pet is too hungry it refuses - feed it with commits first. 🍖
 
 ## Project layout
 
 ```
-gitpet/
-├── gitpet/
+commitpet/
+├── commitpet/
 │   ├── art.py            # arte ASCII de cada estágio e humor
 │   ├── achievements.py   # regras das conquistas
 │   ├── cli.py            # comandos do terminal
@@ -114,7 +136,8 @@ gitpet/
 │   ├── pet.py            # níveis, humor, fome, streak
 │   ├── reactions.py      # reações às mensagens de commit
 │   ├── render.py         # o cartão do pet
-│   └── state.py          # estado em JSON em ~/.gitpet
+│   ├── review.py         # análise estática de código (sem IA)
+│   └── state.py          # estado em JSON em ~/.commitpet
 ├── tests/                # unittest, sem dependências
 ├── .github/workflows/    # CI rodando em Python 3.8 até 3.13
 ├── pyproject.toml
@@ -131,10 +154,11 @@ python -m unittest discover -s tests -v
 
 ## Contributing
 
-Ideas that would make GitPet even better:
+Ideas that would make CommitPet even better:
 
 - new reactions for commit messages (or a `--lang en` translation)
 - new achievements, ASCII stages and moods
+- more static checks and languages for `review`
 - terminal animations (ASCII frames)
 - exporting your pet as an SVG for your GitHub profile README
 - a "shared pet" that follows you across repositories
@@ -151,15 +175,15 @@ Open an issue or send a PR. Seja gentil - o pet está vendo. 🐾
 
 **Um bichinho virtual de terminal que cresce com os seus commits.**
 
-O GitPet vive dentro do seu repositório: ele choca no primeiro commit, evolui a cada commit novo, sente fome se você passar dias sem commitar, dorme de madrugada e desbloqueia conquistas. Python puro, zero dependências.
+O CommitPet vive dentro do seu repositório: ele choca no primeiro commit, evolui a cada commit novo, sente fome se você passar dias sem commitar, dorme de madrugada e desbloqueia conquistas. Python puro, zero dependências.
 
 ```bash
-git clone https://github.com/SEU-USUARIO/gitpet.git
-cd gitpet
-python -m gitpet --repo ~/meu-projeto
+git clone https://github.com/kakaroto757/commitpet.git
+cd commitpet
+python -m commitpet --repo ~/meu-projeto
 ```
 
-Comandos: `gitpet` (ficha), `pet` (carinho 1x por dia), `diary`, `achievements`, `rename NOME`, `watch`, `reset`.
+Comandos: `commitpet` (ficha), `pet` (carinho 1x por dia), `diary`, `achievements`, `review` (revisão de código sem IA, com o pet bem alimentado), `rename NOME`, `watch`, `reset`.
 
 Rodar os testes:
 

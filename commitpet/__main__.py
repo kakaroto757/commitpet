@@ -1,4 +1,4 @@
-"""Permite rodar o GitPet com ``python -m gitpet``."""
+"""Permite rodar o CommitPet com ``python -m commitpet``."""
 
 import sys
 

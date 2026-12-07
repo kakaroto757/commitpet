@@ -1,4 +1,4 @@
-"""Interface de linha de comando do GitPet."""
+"""Interface de linha de comando do CommitPet."""
 
 from __future__ import annotations
 
@@ -10,9 +10,9 @@ from datetime import date, datetime
 from pathlib import Path
 from typing import List, Optional, Tuple
 
-from . import __version__, achievements as ach, pet
+from . import __version__, achievements as ach, pet, review
 from .colors import Paint
-from .gitlog import Commit, GitError, find_repo, read_commits
+from .gitlog import Commit, GitError, find_repo, list_files, read_commits
 from .reactions import react
 from .render import CardData, render_card, short
 from .state import RepoState, load, save
@@ -20,7 +20,7 @@ from .state import RepoState, load, save
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="gitpet",
+        prog="commitpet",
         description="Um bichinho virtual que vive dos seus commits.",
     )
     parser.add_argument(
@@ -31,13 +31,20 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--no-color", action="store_true", help="desliga as cores")
     parser.add_argument(
-        "--version", action="version", version="gitpet {}".format(__version__)
+        "--version", action="version", version="commitpet {}".format(__version__)
     )
     sub = parser.add_subparsers(dest="command")
     sub.add_parser("status", help="mostra a ficha do pet (padrão)")
     sub.add_parser("pet", help="faz carinho no pet (1x por dia)")
     sub.add_parser("diary", help="diário com os últimos commits")
     sub.add_parser("achievements", help="lista as conquistas")
+    check = sub.add_parser("review", help="o pet fareja bugs no seu código (sem IA)")
+    check.add_argument(
+        "path",
+        nargs="?",
+        default=None,
+        help="arquivo ou pasta para revisar (padrão: o repositório inteiro)",
+    )
     rename = sub.add_parser("rename", help="dá um novo nome ao pet")
     rename.add_argument("name", help="novo nome (até 24 caracteres)")
     watch = sub.add_parser("watch", help="acompanha o pet em tempo real")
@@ -73,7 +80,7 @@ def main(argv: Optional[List[str]] = None) -> int:
 def _repo_from_args(args: argparse.Namespace) -> Path:
     path = Path(args.repo) if args.repo else Path.cwd()
     if shutil.which("git") is None:
-        raise GitError("Git não encontrado. Instale o git para o GitPet funcionar.")
+        raise GitError("Git não encontrado. Instale o git para o CommitPet funcionar.")
     if not path.exists():
         raise GitError("O caminho `{}` não existe.".format(path))
     repo = find_repo(path)
@@ -272,6 +279,106 @@ def _watch(
         return 0
 
 
+_SEVERITY_STYLE = {
+    "bug": ("✚", "red"),
+    "risco": ("▲", "yellow"),
+    "aviso": ("•", "cyan"),
+}
+
+
+def _count(number: int, singular: str, plural: str) -> str:
+    return "{} {}".format(number, singular if number == 1 else plural)
+
+
+def _review(
+    repo: Path,
+    raw_path: Optional[str],
+    state: RepoState,
+    commits: List[Commit],
+    paint: Paint,
+    now_ts: float,
+) -> int:
+    """Revisão estática do código - só acontece com o pet bem alimentado."""
+    last_ts = commits[0].timestamp if commits else now_ts
+    hunger = pet.hunger_percent(last_ts, now_ts) if commits else 100
+    print()
+    if not commits or hunger >= 50:
+        print(
+            "  {} está com fome demais para farejar código.".format(
+                paint(state.name, bold=True)
+            )
+        )
+        print(
+            "  Faça alguns commits e tente de novo. "
+            + paint("(fome: {}%)".format(hunger), "gray")
+        )
+        print()
+        return 0
+
+    target = Path(raw_path) if raw_path else repo
+    if not target.exists():
+        print("  Não achei {}.".format(target))
+        print()
+        return 1
+
+    files = review.collect_files(target) if raw_path else (list_files(repo) or review.collect_files(repo))
+    files = files[: review.MAX_FILES]
+
+    print("  {} farejando o código...".format(paint(state.name, bold=True)))
+    print()
+
+    reports = []
+    for path in files:
+        report = review.review_file(path)
+        if report is not None:
+            reports.append(report)
+
+    if not reports:
+        print("  Nenhum arquivo de código reconhecido para revisar.")
+        print()
+        return 0
+
+    totals = {"bug": 0, "risco": 0, "aviso": 0}
+    for report in reports:
+        try:
+            shown = report.path.relative_to(repo)
+        except ValueError:
+            shown = report.path
+        print(
+            "  {}  {}".format(
+                paint(str(shown), bold=True),
+                paint("({})".format(report.language), "gray"),
+            )
+        )
+        if not report.findings:
+            print("    " + paint("nenhum problema encontrado", "green"))
+        for finding in report.findings:
+            totals[finding.severity] = totals.get(finding.severity, 0) + 1
+            symbol, color = _SEVERITY_STYLE.get(finding.severity, ("•", "gray"))
+            print(
+                "    linha {:>4}  {}  {}".format(
+                    finding.line,
+                    paint(symbol, color, bold=True),
+                    finding.message,
+                )
+            )
+        print()
+
+    summary = "{} · {} · {} · {}".format(
+        _count(len(reports), "arquivo revisado", "arquivos revisados"),
+        _count(totals["bug"], "bug", "bugs"),
+        _count(totals["risco"], "risco", "riscos"),
+        _count(totals["aviso"], "aviso", "avisos"),
+    )
+    print("  " + paint(summary, "gray"))
+    if totals["bug"] or totals["risco"]:
+        print("  " + paint("Achei coisas suspeitas - dá uma olhada!", "red"))
+    else:
+        print("  " + paint("Seu código está cheiroso. ♥", "green"))
+    print()
+    return 0
+
+
 def run(args: argparse.Namespace, paint: Paint) -> int:
     repo = _repo_from_args(args)
     key = str(repo)
@@ -289,6 +396,12 @@ def run(args: argparse.Namespace, paint: Paint) -> int:
 
     commits = read_commits(repo)
     now_ts = time.time()
+
+    if command == "review":
+        _update(state, commits, today, now_ts)
+        repos[key] = state
+        save(repos)
+        return _review(repo, args.path, state, commits, paint, now_ts)
 
     if command == "achievements":
         _update(state, commits, today, now_ts)

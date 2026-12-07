@@ -36,7 +36,7 @@ def _run(repo: Path, *args: str) -> str:
         )
     except FileNotFoundError as exc:
         raise GitError(
-            "Git não encontrado. Instale o git para o GitPet funcionar."
+            "Git não encontrado. Instale o git para o CommitPet funcionar."
         ) from exc
     if result.returncode != 0:
         message = result.stderr.strip() or "erro desconhecido do git"
@@ -86,3 +86,9 @@ def read_commits(repo: Path, limit: int = 500) -> List[Commit]:
         except ValueError:
             continue
     return commits
+
+
+def list_files(repo: Path) -> List[Path]:
+    """Arquivos rastreados pelo git (respeita o .gitignore)."""
+    output = _run(repo, "ls-files")
+    return [repo / line for line in output.splitlines() if line]

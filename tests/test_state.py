@@ -5,14 +5,14 @@ import tempfile
 import unittest
 from unittest import mock
 
-from gitpet import state
+from commitpet import state
 
 
 class StateTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
-        patcher = mock.patch.dict(os.environ, {"GITPET_HOME": self.tmp.name})
+        patcher = mock.patch.dict(os.environ, {"COMMITPET_HOME": self.tmp.name})
         patcher.start()
         self.addCleanup(patcher.stop)
 

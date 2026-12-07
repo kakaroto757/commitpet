@@ -10,7 +10,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from gitpet.cli import main
+from commitpet.cli import main
 
 GIT = shutil.which("git")
 
@@ -22,14 +22,14 @@ class CliTests(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         self.home = Path(self.tmp.name) / "home"
         self.home.mkdir()
-        patcher = mock.patch.dict(os.environ, {"GITPET_HOME": str(self.home)})
+        patcher = mock.patch.dict(os.environ, {"COMMITPET_HOME": str(self.home)})
         patcher.start()
         self.addCleanup(patcher.stop)
         self.repo = Path(self.tmp.name) / "projeto"
         self.repo.mkdir()
         self.git("init", "-q")
         self.git("config", "user.email", "pet@example.com")
-        self.git("config", "user.name", "GitPet Test")
+        self.git("config", "user.name", "CommitPet Test")
 
     def git(self, *args):
         subprocess.run(
@@ -53,7 +53,7 @@ class CliTests(unittest.TestCase):
     def test_status_on_empty_repo(self):
         code, out = self.run_cli()
         self.assertEqual(code, 0)
-        self.assertIn("Gitinho", out)
+        self.assertIn("Commitinho", out)
         self.assertIn("Nenhum commit ainda", out)
 
     def test_status_creates_state(self):

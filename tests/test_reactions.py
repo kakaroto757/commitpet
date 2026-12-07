@@ -2,7 +2,7 @@
 
 import unittest
 
-from gitpet.reactions import DEFAULT, react
+from commitpet.reactions import DEFAULT, react
 
 
 class ReactionTests(unittest.TestCase):

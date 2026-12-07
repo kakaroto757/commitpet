@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from gitpet.gitlog import find_repo, read_commits
+from commitpet.gitlog import find_repo, read_commits
 
 GIT = shutil.which("git")
 
@@ -19,7 +19,7 @@ class GitLogTests(unittest.TestCase):
         self.repo = Path(self.tmp.name)
         self.git("init", "-q")
         self.git("config", "user.email", "pet@example.com")
-        self.git("config", "user.name", "GitPet Test")
+        self.git("config", "user.name", "CommitPet Test")
 
     def git(self, *args):
         subprocess.run(

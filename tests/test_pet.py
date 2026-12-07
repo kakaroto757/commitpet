@@ -3,7 +3,7 @@
 import unittest
 from datetime import date, datetime, timedelta
 
-from gitpet import pet
+from commitpet import pet
 
 
 class LevelTests(unittest.TestCase):
