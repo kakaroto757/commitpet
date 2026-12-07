@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-{{nonce}}';">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CommitPet</title>
+<style>
+  :root {
+    --pixel: 10px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    font-family: var(--vscode-font-family);
+    color: var(--vscode-foreground);
+    background: var(--vscode-editor-background);
+    margin: 0;
+    padding: 18px;
+  }
+  main {
+    display: flex;
+    gap: 28px;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    max-width: 980px;
+    margin: 0 auto;
+  }
+  .scene {
+    flex: 0 0 auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    padding-top: 4px;
+  }
+  .bubble {
+    position: relative;
+    background: var(--vscode-editorWidget-background);
+    border: 2px solid var(--vscode-editorWidget-border, #666);
+    border-radius: 10px;
+    padding: 8px 14px;
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    white-space: nowrap;
+  }
+  .bubble::after {
+    content: "";
+    position: absolute;
+    bottom: -9px;
+    left: 50%;
+    transform: translateX(-50%);
+    border: 8px solid transparent;
+    border-top-color: var(--vscode-editorWidget-border, #666);
+    border-bottom: 0;
+  }
+  .cat {
+    display: grid;
+    grid-template-columns: repeat(24, var(--pixel));
+    grid-auto-rows: var(--pixel);
+    image-rendering: pixelated;
+  }
+  .cat span { width: var(--pixel); height: var(--pixel); }
+  .status {
+    font-size: 12px;
+    opacity: 0.8;
+    padding: 4px 8px;
+    border-radius: 6px;
+    background: var(--vscode-badge-background);
+    color: var(--vscode-badge-foreground);
+  }
+  .panel {
+    flex: 1 1 420px;
+    min-width: 320px;
+  }
+  .toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 12px;
+  }
+  h2 { font-size: 16px; margin: 0; }
+  button {
+    font-family: inherit;
+    font-size: 12px;
+    color: var(--vscode-button-foreground);
+    background: var(--vscode-button-background);
+    border: none;
+    border-radius: 4px;
+    padding: 5px 10px;
+    cursor: pointer;
+  }
+  button:hover { background: var(--vscode-button-hoverBackground); }
+  button.secondary {
+    color: var(--vscode-button-secondaryForeground);
+    background: var(--vscode-button-secondaryBackground);
+  }
+  .findings { display: flex; flex-direction: column; gap: 10px; }
+  .empty {
+    opacity: 0.7;
+    font-size: 13px;
+    border: 1px dashed var(--vscode-panel-border, #555);
+    border-radius: 8px;
+    padding: 14px;
+  }
+  .file-group {
+    border: 1px solid var(--vscode-panel-border, #444);
+    border-radius: 8px;
+    overflow: hidden;
+  }
+  .file-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px;
+    padding: 7px 10px;
+    background: var(--vscode-sideBar-background);
+    font-size: 12px;
+  }
+  .file-head .path { font-weight: 700; overflow-wrap: anywhere; }
+  .file-head .lang { opacity: 0.7; }
+  .finding {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 10px;
+    font-size: 12px;
+    border-top: 1px solid var(--vscode-panel-border, #333);
+  }
+  .finding .sev { flex: 0 0 auto; font-weight: 700; }
+  .finding .where { flex: 0 0 auto; opacity: 0.75; font-variant-numeric: tabular-nums; }
+  .finding .msg { flex: 1 1 auto; }
+  .finding .actions { flex: 0 0 auto; display: flex; gap: 6px; }
+  .finding button { padding: 3px 8px; font-size: 11px; }
+  .sev-bug .sev { color: #e5534b; }
+  .sev-risco .sev { color: #d29922; }
+  .sev-aviso .sev { color: #539bf5; }
+  .arrow {
+    font-size: 20px;
+    opacity: 0.6;
+    transform: rotate(90deg);
+  }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+<main>
+  <section class="scene">
+    <div class="bubble" id="bubble">miau miau miau</div>
+    <div class="cat" id="cat" role="img" aria-label="Gato em pixel art"></div>
+    <div class="arrow hidden" id="arrow">➜</div>
+    <div class="status" id="status">nenhuma revisão ainda</div>
+  </section>
+  <section class="panel">
+    <div class="toolbar">
+      <h2>O gato aponta, você corrige</h2>
+      <button id="review">Revisar de novo</button>
+    </div>
+    <div class="findings" id="findings">
+      <p class="empty">O gato ainda não farejou nada. Clique em "Revisar de novo" ou rode um dos comandos de revisão.</p>
+    </div>
+  </section>
+</main>
+<script nonce="{{nonce}}">
+  const vscode = acquireVsCodeApi();
+
+  // Gato em pixel art: f = pelo, o = contorno, g = olho, e = pupila,
+  // w = focinho/patas, p = nariz, m = boca.
+  const CAT = [
+    '....offoo.....ooffo.....',
+    '....offffoooooffffo.....',
+    '....offfffffffffffo.....',
+    '....offfffffffffffo.....',
+    '....offfffffffffffo.....',
+    '....offfgfffffgfffo.....',
+    '....offgegfffgegffo.....',
+    '...offfgggfffgggfffo....',
+    '....offgggfffgggffo.....',
+    '....offffwppwwffffo.....',
+    '.....offwwmmwwwffo......',
+    '.....offfwwwwwfffo......',
+    '......oofffffffoo.......',
+    '......oofffffffoo.......',
+    '.....offfffffffffo......',
+    '....offfffffffffffo.....',
+    '....offwfffffffwffo.....',
+    '.....owwwfffffwwwo......'
+  ];
+  const COLORS = {
+    f: '#f0a35e',
+    o: '#3b2b20',
+    g: '#7bd88f',
+    e: '#173321',
+    w: '#fff3e0',
+    p: '#e76f89',
+    m: '#8a4b3a'
+  };
+  const SEV = {
+    bug: { symbol: '✚', label: 'bug' },
+    risco: { symbol: '▲', label: 'risco' },
+    aviso: { symbol: '•', label: 'aviso' }
+  };
+
+  function drawCat() {
+    const target = document.getElementById('cat');
+    const fragment = document.createDocumentFragment();
+    for (const row of CAT) {
+      for (const char of row) {
+        const cell = document.createElement('span');
+        if (char !== '.') {
+          cell.style.background = COLORS[char] || '#888';
+        }
+        fragment.appendChild(cell);
+      }
+    }
+    target.appendChild(fragment);
+  }
+
+  function severitySymbol(severity) {
+    return (SEV[severity] || SEV.aviso).symbol;
+  }
+
+  function escapeHtml(text) {
+    return String(text)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function renderFindings(payload) {
+    const container = document.getElementById('findings');
+    const files = payload.files || [];
+    const summary = payload.summary || {};
+    const status = document.getElementById('status');
+    const arrow = document.getElementById('arrow');
+    const bubble = document.getElementById('bubble');
+
+    status.textContent = `${summary.files || 0} arquivo(s) · ${summary.bug || 0} bug(s) · ${summary.risco || 0} risco(s) · ${summary.aviso || 0} aviso(s)`;
+    const hasProblems = (summary.bug || 0) + (summary.risco || 0) + (summary.aviso || 0) > 0;
+    arrow.classList.toggle('hidden', !hasProblems);
+    bubble.textContent = hasProblems ? 'miau miau miau!' : 'miau! tudo limpo';
+
+    if (!files.length) {
+      container.innerHTML = '<p class="empty">Nenhum arquivo de código reconhecido nesta revisão.</p>';
+      return;
+    }
+
+    const parts = [];
+    for (const file of files) {
+      const findings = file.findings || [];
+      if (!findings.length) continue;
+      parts.push(`<div class="file-group">
+        <div class="file-head"><span class="path">${escapeHtml(file.relPath || file.path)}</span><span class="lang">${escapeHtml(file.language)}</span></div>
+        ${findings.map((finding) => `
+          <div class="finding sev-${finding.severity}">
+            <span class="sev">${severitySymbol(finding.severity)}</span>
+            <span class="where">linha ${finding.line}</span>
+            <span class="msg">${escapeHtml(finding.message)}</span>
+            <span class="actions">
+              <button data-action="open" data-file="${escapeHtml(file.path)}" data-line="${finding.line}" class="secondary">ir</button>
+              ${finding.fixable ? `<button data-action="fix" data-file="${escapeHtml(file.path)}" data-line="${finding.line}" data-message="${escapeHtml(finding.message)}">corrigir</button>` : ''}
+            </span>
+          </div>`).join('')}
+      </div>`);
+    }
+    container.innerHTML = parts.length ? parts.join('') : '<p class="empty">O gato não achou nada. Código cheiroso! 🐾</p>';
+  }
+
+  document.getElementById('review').addEventListener('click', () => {
+    vscode.postMessage({ type: 'review' });
+  });
+
+  document.getElementById('findings').addEventListener('click', (event) => {
+    const button = event.target.closest('button[data-action]');
+    if (!button) return;
+    vscode.postMessage({
+      type: button.dataset.action,
+      file: button.dataset.file,
+      line: Number(button.dataset.line),
+      message: button.dataset.message
+    });
+  });
+
+  window.addEventListener('message', (event) => {
+    const message = event.data;
+    if (message.type === 'findings') renderFindings(message.payload);
+  });
+
+  drawCat();
+</script>
+</body>
+</html>

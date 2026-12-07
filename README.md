@@ -133,7 +133,7 @@ Machine-readable output: `commitpet review --json` prints a JSON payload (`files
 
 `editors/vscode/` is a zero-dependency, no-build VS Code extension: it runs the no-AI review on the current file or the whole repo, shows findings as editor diagnostics (Problems panel), and keeps a pet status bar.
 
-Install the packaged file `editors/vscode/commitpet-vscode-0.1.0.vsix` via **Extensions → ... → Install from VSIX...**, or try it in dev mode:
+Install the packaged file `editors/vscode/commitpet-vscode-0.2.0.vsix` via **Extensions → ... → Install from VSIX...**, or try it in dev mode:
 
 ```bash
 code --extensionDevelopmentPath=editors/vscode

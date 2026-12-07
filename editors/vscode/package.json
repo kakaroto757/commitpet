@@ -2,7 +2,7 @@
   "name": "commitpet-vscode",
   "displayName": "CommitPet",
   "description": "Bichinho de terminal que vive dos seus commits, com revisão estática de código (sem IA) direto no VS Code.",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "publisher": "kakaroto757",
   "license": "MIT",
   "engines": {
@@ -29,6 +29,10 @@
   ],
   "contributes": {
     "commands": [
+      {
+        "command": "commitpet.showCat",
+        "title": "CommitPet: Mostrar o gato 🐾"
+      },
       {
         "command": "commitpet.reviewFile",
         "title": "CommitPet: Revisar arquivo atual (sem IA)"
