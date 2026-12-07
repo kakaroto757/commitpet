@@ -297,7 +297,12 @@ class _PythonVisitor(ast.NodeVisitor):
                 self._add(node, "aviso", "compare com None usando 'is' / 'is not'")
             elif isinstance(op, (ast.Eq, ast.NotEq)) and isinstance(value, bool):
                 self._add(node, "aviso", "comparação direta com True/False é redundante")
-            elif isinstance(op, (ast.Is, ast.IsNot)) and value is not None and value is not Ellipsis:
+            elif (
+                isinstance(op, (ast.Is, ast.IsNot))
+                and value is not None
+                and value is not Ellipsis
+                and not isinstance(value, bool)
+            ):
                 self._add(node, "bug", "comparação 'is' com literal - use ==")
         self.generic_visit(node)
 

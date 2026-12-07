@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import getpass
+import json
 import shutil
 import sys
 import time
@@ -46,6 +47,7 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         help="arquivo ou pasta para revisar (padrão: o repositório inteiro)",
     )
+    check.add_argument("--json", action="store_true", help="saída em JSON (para integrações)")
     rename = sub.add_parser("rename", help="dá um novo nome ao pet")
     rename.add_argument("name", help="novo nome (até 24 caracteres)")
     rewrite = sub.add_parser("owner", help="define o dono do pet (nome e senha)")
@@ -483,12 +485,26 @@ def _review(
     commits: List[Commit],
     paint: Paint,
     now_ts: float,
+    as_json: bool = False,
 ) -> int:
     """Revisão estática do código - só acontece com o pet bem alimentado."""
     last_ts = commits[0].timestamp if commits else now_ts
     hunger = pet.hunger_percent(last_ts, now_ts) if commits else 100
-    print()
+    if not as_json:
+        print()
     if not commits or hunger >= 50:
+        if as_json:
+            print(
+                json.dumps(
+                    {
+                        "error": "hungry",
+                        "hunger": hunger,
+                        "message": "O pet está com fome demais para revisar código. Faça um commit primeiro.",
+                    },
+                    ensure_ascii=False,
+                )
+            )
+            return 0
         print(
             "  {} está com fome demais para farejar código.".format(
                 paint(state.name, bold=True)
@@ -503,6 +519,14 @@ def _review(
 
     target = Path(raw_path) if raw_path else repo
     if not target.exists():
+        if as_json:
+            print(
+                json.dumps(
+                    {"error": "not_found", "message": "Não achei {}.".format(target)},
+                    ensure_ascii=False,
+                )
+            )
+            return 1
         print("  Não achei {}.".format(target))
         print()
         return 1
@@ -510,8 +534,9 @@ def _review(
     files = review.collect_files(target) if raw_path else (list_files(repo) or review.collect_files(repo))
     files = files[: review.MAX_FILES]
 
-    print("  {} farejando o código...".format(paint(state.name, bold=True)))
-    print()
+    if not as_json:
+        print("  {} farejando o código...".format(paint(state.name, bold=True)))
+        print()
 
     reports = []
     for path in files:
@@ -519,12 +544,43 @@ def _review(
         if report is not None:
             reports.append(report)
 
+    totals = {"bug": 0, "risco": 0, "aviso": 0}
+    for report in reports:
+        for finding in report.findings:
+            totals[finding.severity] = totals.get(finding.severity, 0) + 1
+
+    if as_json:
+        payload = {
+            "files": [
+                {
+                    "path": str(Path(report.path).resolve()),
+                    "language": report.language,
+                    "findings": [
+                        {
+                            "line": finding.line,
+                            "severity": finding.severity,
+                            "message": finding.message,
+                        }
+                        for finding in report.findings
+                    ],
+                }
+                for report in reports
+            ],
+            "summary": {
+                "files": len(reports),
+                "bug": totals["bug"],
+                "risco": totals["risco"],
+                "aviso": totals["aviso"],
+            },
+        }
+        print(json.dumps(payload, ensure_ascii=False))
+        return 0
+
     if not reports:
         print("  Nenhum arquivo de código reconhecido para revisar.")
         print()
         return 0
 
-    totals = {"bug": 0, "risco": 0, "aviso": 0}
     for report in reports:
         try:
             shown = report.path.relative_to(repo)
@@ -539,7 +595,6 @@ def _review(
         if not report.findings:
             print("    " + paint("nenhum problema encontrado", "green"))
         for finding in report.findings:
-            totals[finding.severity] = totals.get(finding.severity, 0) + 1
             symbol, color = _SEVERITY_STYLE.get(finding.severity, ("•", "gray"))
             print(
                 "    linha {:>4}  {}  {}".format(
@@ -589,7 +644,7 @@ def run(args: argparse.Namespace, paint: Paint) -> int:
         _update(state, commits, today, now_ts)
         repos[key] = state
         save(repos)
-        return _review(repo, args.path, state, commits, paint, now_ts)
+        return _review(repo, args.path, state, commits, paint, now_ts, as_json=args.json)
 
     if command == "achievements":
         _update(state, commits, today, now_ts)

@@ -54,6 +54,10 @@ class PythonTests(unittest.TestCase):
         found = self.findings('if x is "abc":\n    pass\n')
         self.assertTrue(any("'is' com literal" in f.message for f in found))
 
+    def test_is_with_bool_is_allowed(self):
+        found = self.findings("if x is True:\n    pass\n")
+        self.assertFalse(any("'is' com literal" in f.message for f in found))
+
     def test_duplicate_dict_key(self):
         found = self.findings('d = {"a": 1, "a": 2}\n')
         self.assertTrue(any("duplicada" in f.message for f in found))

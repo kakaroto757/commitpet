@@ -127,6 +127,18 @@ All checks are deterministic static analysis - no AI, no network, no dependencie
 
 If the pet is too hungry it refuses - feed it with commits first. 🍖
 
+Machine-readable output: `commitpet review --json` prints a JSON payload (`files` with `path`, `language`, `findings`, plus a `summary`) - that's what the editor integrations use.
+
+## VS Code extension
+
+`editors/vscode/` is a zero-dependency, no-build VS Code extension: it runs the no-AI review on the current file or the whole repo, shows findings as editor diagnostics (Problems panel), and keeps a pet status bar.
+
+Install the packaged file `editors/vscode/commitpet-vscode-0.1.0.vsix` via **Extensions → ... → Install from VSIX...**, or try it in dev mode:
+
+```bash
+code --extensionDevelopmentPath=editors/vscode
+```
+
 ## Agent skills (Claude Code, OpenCode, Codex)
 
 CommitPet ships as an agent skill: your coding agent can run the no-AI review for you (and show your pet). The same `SKILL.md` works across tools - only the install folder changes:
@@ -175,6 +187,8 @@ commitpet/
 │   ├── review.py         # análise estática de código (sem IA)
 │   └── state.py          # estado em JSON em ~/.commitpet
 ├── tests/                # unittest, sem dependências
+├── integrations/        # skills para Claude Code, OpenCode e Codex
+├── editors/vscode/      # extensão do VS Code (JS puro, sem build)
 ├── .github/workflows/    # CI rodando em Python 3.8 até 3.13
 ├── pyproject.toml
 └── README.md
@@ -222,6 +236,8 @@ python -m commitpet --repo ~/meu-projeto
 Comandos: `commitpet` (ficha), `pet` (carinho 1x por dia), `diary`, `achievements`, `review` (revisão de código sem IA, com o pet bem alimentado), `owner` (dono do pet, com nome e senha), `rename NOME`, `watch`, `reset`.
 
 Também vira **skill de agente** para Claude Code, OpenCode e Codex: copie a pasta de `integrations/` para o diretório de skills da sua ferramenta e peça "roda uma revisão do CommitPet neste arquivo".
+
+E tem **extensão de VS Code** em `editors/vscode/` (JavaScript puro, sem build): instale o `commitpet-vscode-0.1.0.vsix` e ganhe diagnósticos no editor + barra de status do pet.
 
 Rodar os testes:
 

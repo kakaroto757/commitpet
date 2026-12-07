@@ -2,6 +2,7 @@
 
 import contextlib
 import io
+import json
 import os
 import shutil
 import subprocess
@@ -144,6 +145,17 @@ class CliTests(unittest.TestCase):
         self.assertIn("O pet ficou", out)
         code, _ = self.run_cli_with(["reset", "--yes"], passwords=["1234"])
         self.assertEqual(code, 0)
+
+    def test_review_json(self):
+        self.commit("feat: algo")
+        bad = self.repo / "bugado.py"
+        bad.write_text("import os\n", encoding="utf-8")
+        code, out = self.run_cli("review", "--json", str(bad))
+        self.assertEqual(code, 0)
+        payload = json.loads(out.strip())
+        self.assertEqual(payload["summary"]["aviso"], 1)
+        self.assertEqual(payload["files"][0]["language"], "Python")
+        self.assertTrue(payload["files"][0]["path"].endswith("bugado.py"))
 
     def test_outside_repo_fails(self):
         out = io.StringIO()

@@ -1,0 +1,64 @@
+{
+  "name": "commitpet-vscode",
+  "displayName": "CommitPet",
+  "description": "Bichinho de terminal que vive dos seus commits, com revisão estática de código (sem IA) direto no VS Code.",
+  "version": "0.1.0",
+  "publisher": "kakaroto757",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.75.0"
+  },
+  "categories": [
+    "Other",
+    "Linters"
+  ],
+  "keywords": [
+    "git",
+    "pet",
+    "tamagotchi",
+    "static analysis",
+    "terminal"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/kakaroto757/commitpet.git"
+  },
+  "main": "./src/extension.js",
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "command": "commitpet.reviewFile",
+        "title": "CommitPet: Revisar arquivo atual (sem IA)"
+      },
+      {
+        "command": "commitpet.reviewWorkspace",
+        "title": "CommitPet: Revisar repositório (sem IA)"
+      },
+      {
+        "command": "commitpet.showPet",
+        "title": "CommitPet: Mostrar o pet"
+      },
+      {
+        "command": "commitpet.watchPet",
+        "title": "CommitPet: Abrir terminal do pet"
+      },
+      {
+        "command": "commitpet.pet",
+        "title": "CommitPet: Fazer carinho"
+      }
+    ],
+    "configuration": {
+      "title": "CommitPet",
+      "properties": {
+        "commitpet.executable": {
+          "type": "string",
+          "default": "commitpet",
+          "description": "Comando usado para rodar o CommitPet. Aceita argumentos, ex.: \"python3 -m commitpet\"."
+        }
+      }
+    }
+  }
+}
