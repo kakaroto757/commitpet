@@ -1,0 +1,107 @@
+"""Testes de ponta a ponta da linha de comando."""
+
+import contextlib
+import io
+import os
+import shutil
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+from gitpet.cli import main
+
+GIT = shutil.which("git")
+
+
+@unittest.skipUnless(GIT, "git não está instalado")
+class CliTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.home = Path(self.tmp.name) / "home"
+        self.home.mkdir()
+        patcher = mock.patch.dict(os.environ, {"GITPET_HOME": str(self.home)})
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.repo = Path(self.tmp.name) / "projeto"
+        self.repo.mkdir()
+        self.git("init", "-q")
+        self.git("config", "user.email", "pet@example.com")
+        self.git("config", "user.name", "GitPet Test")
+
+    def git(self, *args):
+        subprocess.run(
+            ["git", "-C", str(self.repo), *args],
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+
+    def commit(self, message):
+        (self.repo / "f.txt").write_text(message, encoding="utf-8")
+        self.git("add", ".")
+        self.git("commit", "-q", "-m", message)
+
+    def run_cli(self, *args):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = main(["--repo", str(self.repo), "--no-color", *args])
+        return code, out.getvalue()
+
+    def test_status_on_empty_repo(self):
+        code, out = self.run_cli()
+        self.assertEqual(code, 0)
+        self.assertIn("Gitinho", out)
+        self.assertIn("Nenhum commit ainda", out)
+
+    def test_status_creates_state(self):
+        self.commit("feat: primeira tela")
+        code, out = self.run_cli()
+        self.assertEqual(code, 0)
+        self.assertIn("nível", out)
+        self.assertTrue((self.home / "state.json").exists())
+
+    def test_xp_is_not_counted_twice(self):
+        self.commit("feat: primeira tela")
+        self.run_cli()
+        _, out = self.run_cli()
+        self.assertNotIn("+", out.split("conquistas")[-1].split("\n")[0])
+
+    def test_rename(self):
+        code, out = self.run_cli("rename", "Mimi")
+        self.assertEqual(code, 0)
+        self.assertIn("Mimi", out)
+        _, out = self.run_cli()
+        self.assertIn("Mimi", out)
+
+    def test_pet_once_per_day(self):
+        self.commit("fix: algo")
+        _, out = self.run_cli("pet")
+        self.assertIn("+5 XP", out)
+        _, out = self.run_cli("pet")
+        self.assertIn("já recebeu carinho hoje", out)
+
+    def test_diary(self):
+        self.commit("fix: algo")
+        code, out = self.run_cli("diary")
+        self.assertEqual(code, 0)
+        self.assertIn("Diário do pet", out)
+        self.assertIn("vi um bug morrer", out)
+
+    def test_achievements_list(self):
+        code, out = self.run_cli("achievements")
+        self.assertEqual(code, 0)
+        self.assertIn("Primeiro passo", out)
+
+    def test_outside_repo_fails(self):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = main(["--repo", str(self.home), "--no-color"])
+        self.assertEqual(code, 1)
+        self.assertIn("não é um repositório", out.getvalue())
+
+
+if __name__ == "__main__":
+    unittest.main()
