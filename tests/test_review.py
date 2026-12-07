@@ -120,6 +120,14 @@ class JavaScriptTests(unittest.TestCase):
         found = review._check_javascript('const s = "{{{";\n')
         self.assertFalse(any("fecha" in f.message or "nunca" in f.message for f in found))
 
+    def test_regex_literal_is_not_equality(self):
+        found = review._check_javascript("const r = /==\\s*None/g;\n")
+        self.assertFalse(any("igualdade fraca" in f.message for f in found))
+
+    def test_regex_with_brackets_does_not_break_balance(self):
+        found = review._check_javascript("const r = /[)]/;\n")
+        self.assertFalse(any("fecha" in f.message or "nunca" in f.message for f in found))
+
 
 class CLikeTests(unittest.TestCase):
     def test_gets(self):

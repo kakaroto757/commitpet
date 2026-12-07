@@ -435,13 +435,16 @@ def _check_python(text: str) -> List[Finding]:
 # --------------------------------------------------------------------------
 
 def _strip_code(text: str, line_comment: str = "//") -> str:
-    """Troca strings e comentários por espaços, preservando as linhas."""
+    """Troca strings, comentários e regex literais por espaços, preservando as linhas."""
     out = []
     index = 0
     length = len(text)
     in_line = False
     in_block = False
     quote = None
+    last = ""
+    # Um '/' depois desses caracteres costuma abrir um regex, não uma divisão.
+    regex_after = set("=(:,[!&|?{};+-*%<>~^")
     while index < length:
         char = text[index]
         following = text[index + 1] if index + 1 < length else ""
@@ -467,6 +470,7 @@ def _strip_code(text: str, line_comment: str = "//") -> str:
             elif char == quote:
                 quote = None
                 out.append(" ")
+                last = ")"
             elif char == "\n" and quote != "`":
                 quote = None
                 out.append(char)
@@ -481,11 +485,37 @@ def _strip_code(text: str, line_comment: str = "//") -> str:
                 in_block = True
                 out.append("  ")
                 index += 1
+            elif char == "/" and last in regex_after and following not in (" ", "\t"):
+                # Provável regex literal: procura o '/' de fechamento.
+                cursor = index + 1
+                in_class = False
+                closed = False
+                while cursor < length and text[cursor] != "\n":
+                    current = text[cursor]
+                    if current == "\\":
+                        cursor += 2
+                        continue
+                    if current == "[":
+                        in_class = True
+                    elif current == "]":
+                        in_class = False
+                    elif current == "/" and not in_class:
+                        closed = True
+                        break
+                    cursor += 1
+                if closed:
+                    out.append(" " * (cursor - index + 1))
+                    index = cursor
+                    last = ")"
+                else:
+                    out.append(char)
             elif char in "\"'`":
                 quote = char
                 out.append(" ")
             else:
                 out.append(char)
+                if not char.isspace():
+                    last = char
         index += 1
     return "".join(out)
 
